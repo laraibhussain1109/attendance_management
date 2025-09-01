@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Dashboard — Institute{% endblock %}
+
+{% block extra_css %}
+<style>
+/* card visuals */
+.dashboard-grid { gap:1.25rem; }
+.profile-card, .course-card, .attendance-card { border-radius:14px; background:#fff; padding:1.25rem; box-shadow: 0 18px 40px rgba(12,20,40,0.06); }
+/* Avatar wrapper + strict sizing (responsive, caps the image) */
+.profile-avatar-wrapper {
+  width: 140px;            /* desired avatar size on large screens */
+  height: 140px;
+  max-width: 160px;        /* safety cap */
+  max-height: 160px;
+  min-width: 88px;
+  min-height: 88px;
+  margin: 0 auto;
+}
+
+.profile-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 50%;
+  border: 6px solid rgba(255,255,255,0.95);
+  box-shadow: 0 10px 28px rgba(12,20,40,0.08);
+}
+
+/* Larger avatar on very wide screens (optional) */
+@media (min-width: 1400px) {
+  .profile-avatar-wrapper { width: 180px; height: 180px; max-width: 180px; max-height: 180px; }
+}
+
+/* Preserve previous responsive fallback */
+@media (max-width: 991.98px){
+  .profile-avatar-wrapper { width: 120px; height: 120px; max-width: 120px; max-height: 120px; }
+}
+
+.small-muted { color:#67768a; }
+.kpi { font-weight:800; font-size:1.36rem; color:#0b1220; }
+.attended-badge { background:#e6f6ee; color:#0f8a62; padding:.35rem .6rem; border-radius:999px; font-weight:700; }
+
+/* attendance button styles */
+.btn-attend { border-radius:10px; padding:.6rem 1rem; font-weight:800; }
+.btn-attend[disabled] { background:#e9ecef; border-color:#e9ecef; color:#6c757d; cursor:not-allowed; box-shadow:none; }
+
+/* subtle entrance animation */
+@keyframes popIn {
+  from { transform: translateY(8px) scale(.995); opacity:0; }
+  to   { transform: translateY(0) scale(1); opacity:1; }
+}
+.profile-card, .course-card, .attendance-card { animation: popIn .42s cubic-bezier(.2,.9,.25,1); }
+
+/* responsive tweaks */
+@media (max-width:767.98px){
+  .profile-avatar { width:96px; height:96px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- HERO CAROUSEL -->
+  <div id="dashboardHero" class="carousel slide mb-4" data-bs-ride="carousel">
+    <div class="carousel-inner rounded-4 overflow-hidden" style="box-shadow:0 18px 40px rgba(12,20,40,0.06);">
+      <div class="carousel-item active">
+        <img src="{% static 'images/hero-1.jpg' %}" class="d-block w-100" alt="Learn Web Development">
+        <div class="carousel-caption d-none d-md-block text-start" style="left:3rem; right:auto; bottom:2.5rem;">
+          <h3 class="fw-bold">Become a Web Developer</h3>
+          <p class="small-muted">Hands-on Python, JavaScript and full stack training with real projects.</p>
+        </div>
+      </div>
+      <div class="carousel-item">
+        <img src="{% static 'images/hero-2.jpg' %}" class="d-block w-100" alt="MS Office">
+        <div class="carousel-caption d-none d-md-block text-start" style="left:3rem; right:auto; bottom:2.5rem;">
+          <h3 class="fw-bold">Master MS Office</h3>
+          <p class="small-muted">Word, Excel, PowerPoint — practical training for the workplace.</p>
+        </div>
+      </div>
+      <div class="carousel-item">
+        <img src="{% static 'images/hero-3.jpg' %}" class="d-block w-100" alt="Programming">
+        <div class="carousel-caption d-none d-md-block text-start" style="left:3rem; right:auto; bottom:2.5rem;">
+          <h3 class="fw-bold">C / C++ & More</h3>
+          <p class="small-muted">Foundations to advanced programming classes with personalised coaching.</p>
+        </div>
+      </div>
+    </div>
+    <button class="carousel-control-prev" type="button" data-bs-target="#dashboardHero" data-bs-slide="prev">
+      <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+      <span class="visually-hidden">Previous</span>
+    </button>
+    <button class="carousel-control-next" type="button" data-bs-target="#dashboardHero" data-bs-slide="next">
+      <span class="carousel-control-next-icon" aria-hidden="true"></span>
+      <span class="visually-hidden">Next</span>
+    </button>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="row dashboard-grid">
+    <!-- LEFT COL: hello + course -->
+    <div class="col-lg-8">
+      <div class="course-card mb-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h4 class="mb-1">Welcome, <span class="text-primary">{{ student.user.first_name|default:student.user.username }}</span></h4>
+            <div class="small-muted">Student ID: <strong>{{ student.user.username }}</strong></div>
+          </div>
+          <div class="text-end">
+            {% if course %}
+              <div class="kpi">{{ course.name }}</div>
+              <div class="small-muted">{{ course.duration_months }} months course</div>
+            {% else %}
+              <div class="kpi">No Course Assigned</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <hr class="my-3">
+
+        {% if course %}
+        <div class="row align-items-center">
+          <div class="col-md-8">
+            <h6 class="mb-1">{{ course.name }}</h6>
+            <p class="mb-2 small-muted">{{ course.details|truncatechars:180 }}</p>
+
+            <!-- progress bar -->
+            <div class="mb-2">
+              <div class="d-flex justify-content-between small-muted mb-1">
+                <div>Progress</div>
+                <div>{{ percent_complete }}%</div>
+              </div>
+              <div class="progress" style="height:12px; border-radius:10px;">
+                <div class="progress-bar" role="progressbar" style="width: {{ percent_complete }}%;" aria-valuenow="{{ percent_complete }}" aria-valuemin="0" aria-valuemax="100"></div>
+              </div>
+            </div>
+
+            <div class="d-flex gap-3 mt-3">
+              <div>
+                <div class="small-muted">Remaining</div>
+                <div class="fw-bold">{{ remaining_days_display }}</div>
+              </div>
+              <div>
+                <div class="small-muted">Ends on</div>
+                <div class="fw-bold">{{ course_end_date_display }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-4 text-end d-none d-md-block">
+            <!-- quick actions -->
+            <a href="{% url 'students:update_profile' %}" class="btn btn-outline-primary btn-sm mb-2"><i class="fa fa-user-edit me-1"></i> Edit Profile</a>
+            <a href="{% url 'students:dashboard' %}" class="btn btn-outline-secondary btn-sm mb-2"><i class="fa fa-book me-1"></i> My Courses</a>
+            <div class="mt-3 small-muted">Contact: <br> <a href="tel:{{ student.contact }}">{{ student.contact }}</a></div>
+          </div>
+        </div>
+        {% else %}
+          <div class="small-muted">No course information available. Contact administration for enrollment.</div>
+        {% endif %}
+      </div>
+
+      <!-- extra: quick stats row -->
+      <div class="row gx-3">
+        <div class="col-sm-4">
+          <div class="profile-card text-center py-3">
+            <div class="small-muted">Total Classes</div>
+            <div class="kpi">{{ total_days }}</div>
+            <div class="small-muted">(Including practicals)</div>
+          </div>
+        </div>
+        <div class="col-sm-4">
+          <div class="profile-card text-center py-3">
+            <div class="small-muted">Attendance</div>
+            <div class="kpi">{{ student.attendance_set.count }}</div>
+            <div class="small-muted">records</div>
+          </div>
+        </div>
+        <div class="col-sm-4">
+          <div class="profile-card text-center py-3">
+            <div class="small-muted">Contact</div>
+            <div class="kpi">{{ student.contact }}</div>
+            <div class="small-muted">Address available</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COL: profile & attendance -->
+    <div class="col-lg-4">
+      <div class="profile-card text-center mb-3">
+        <div class="d-flex justify-content-center">
+          {% if student.profile_picture %}
+            <img src="{{ student.profile_picture.url }}" class="profile-avatar" alt="Profile">
+          {% else %}
+            <img src="{% static 'images/default_profile.png' %}" class="profile-avatar" alt="Profile">
+          {% endif %}
+        </div>
+        <h5 class="mt-3 mb-0">{{ student.user.get_full_name|default:student.user.username }}</h5>
+        <div class="small-muted mb-2">{{ student.user.email }}</div>
+
+        <div class="d-flex justify-content-center gap-2">
+          <a href="{% url 'students:update_profile' %}" class="btn btn-outline-primary btn-sm"><i class="fa fa-pencil-alt me-1"></i> Edit</a>
+          <a href="#" class="btn btn-outline-secondary btn-sm"><i class="fa fa-envelope me-1"></i> Message</a>
+        </div>
+
+        <hr class="my-3">
+        <div class="text-start small-muted">
+          <div><strong>Contact:</strong> {{ student.contact }}</div>
+          <div class="mt-1"><strong>Address:</strong> {{ student.address|truncatechars:80 }}</div>
+        </div>
+      </div>
+
+      <div class="attendance-card mb-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h6 class="mb-0">Today's Attendance</h6>
+            <div class="small-muted">Mark your attendance for today</div>
+          </div>
+          <div>
+            {% if attended_today %}
+              <span class="attended-badge"><i class="fa fa-check-circle me-1"></i>Marked</span>
+            {% else %}
+              <span class="small-muted"><i class="fa fa-clock me-1"></i>Pending</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="mt-3">
+          {% if attended_today %}
+            <button class="btn btn-attend w-100" disabled><i class="fa fa-calendar-check me-2"></i>Attendance Marked for Today</button>
+          {% else %}
+            <form method="post" action="{% url 'students:mark_attendance' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-attend w-100"><i class="fa fa-calendar-check me-2"></i>Mark Attendance</button>
+            </form>
+          {% endif %}
+        </div>
+
+        <div class="mt-3 small-muted text-center">You can only mark attendance for the current day. Past / future days can be edited by admin.</div>
+      </div>
+
+      <!-- small help card -->
+      <div class="profile-card small-muted text-center">
+        <div class="mb-2"><i class="fa fa-info-circle me-1"></i> Need help?</div>
+        <div>Contact admin at <a href="mailto:admin@example.com">admin@example.com</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
